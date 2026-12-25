@@ -1,71 +1,180 @@
+"use client";
+
+import { useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 
 // Living colour field that sits behind every glass surface.
 //
-// Each orb is a soft radial gradient that sways left-right and up-down on two
-// different clocks, so it traces a slow looping curve that never visibly
-// repeats. Only `transform` is animated, which keeps the motion on the
-// compositor: no layout or paint per frame, cheap enough for a Raspberry Pi.
+// The colour is painted once onto two small canvases, which the GPU then
+// stretches and slides around: an opaque base of large washes, and a
+// see-through overlay of brighter accents that also turns. They move on
+// different clocks, so the colours keep mixing in new ways.
+//
+// This shape is deliberate. A slow GPU (Raspberry Pi) pays for every layer it
+// has to blend across the whole screen on every frame, so the wallpaper is
+// two layers rather than one per patch of colour, the base is opaque and
+// never rotated (it hides everything beneath it at no cost), and nothing is
+// repainted after the first draw. Only `transform` is animated.
 
-interface Orb {
-  color: string; // r, g, b
-  alpha: number;
-  size: number; // vmax
-  x: number; // centre, vw
-  y: number; // centre, vh
-  dx: number; // sway either side of centre, vw
-  dy: number; // sway either side of centre, vh
+// x, y and radius are in % of the field
+type Glow = [color: string, alpha: number, x: number, y: number, radius: number];
+
+interface Field {
+  size: number; // side of the square field, vmax
+  opaque: boolean;
+  dx: number; // sway either side of centre, vmax
+  dy: number;
   tx: number; // seconds per horizontal pass
   ty: number; // seconds per vertical pass
+  turn: number; // degrees either side of level
   grow: number; // scale at the far end of the vertical pass
+  glows: Glow[];
 }
 
-const ORBS: Orb[] = [
-  // Large, slow washes of colour
-  { color: "20, 132, 255", alpha: 0.72, size: 72, x: 18, y: 12, dx: 26, dy: 24, tx: 44, ty: 31, grow: 1.2 },
-  { color: "140, 70, 255", alpha: 0.7, size: 64, x: 84, y: 14, dx: 28, dy: 28, tx: 37, ty: 52, grow: 0.85 },
-  { color: "0, 196, 214", alpha: 0.58, size: 60, x: 80, y: 88, dx: 30, dy: 24, tx: 49, ty: 34, grow: 1.18 },
-  { color: "255, 52, 128", alpha: 0.5, size: 54, x: 16, y: 90, dx: 28, dy: 26, tx: 41, ty: 57, grow: 1.12 },
-  { color: "86, 98, 255", alpha: 0.55, size: 48, x: 50, y: 46, dx: 34, dy: 30, tx: 53, ty: 29, grow: 1.25 },
-  // Smaller, brighter accents that cross behind the panels
-  { color: "70, 220, 255", alpha: 0.5, size: 30, x: 36, y: 68, dx: 40, dy: 30, tx: 27, ty: 36, grow: 1.3 },
-  { color: "255, 96, 190", alpha: 0.46, size: 28, x: 66, y: 32, dx: 38, dy: 32, tx: 33, ty: 24, grow: 0.8 },
-  { color: "255, 170, 70", alpha: 0.3, size: 24, x: 50, y: 78, dx: 42, dy: 22, tx: 46, ty: 26, grow: 1.35 },
+const BLUE = "20, 132, 255";
+const VIOLET = "140, 70, 255";
+const TEAL = "0, 196, 214";
+const PINK = "255, 52, 128";
+const INDIGO = "86, 98, 255";
+const AQUA = "70, 220, 255";
+const ROSE = "255, 96, 190";
+const AMBER = "255, 170, 70";
+
+const FIELDS: Field[] = [
+  // Base: big washes on a loose 3 × 3 grid. Sized to cover the screen at
+  // either end of its sway, in landscape or portrait.
+  {
+    size: 144,
+    opaque: true,
+    dx: 20,
+    dy: 18,
+    tx: 13,
+    ty: 17,
+    turn: 0,
+    grow: 1.1,
+    glows: [
+      [BLUE, 0.74, 18, 16, 25],
+      [VIOLET, 0.72, 52, 12, 23],
+      [TEAL, 0.6, 84, 20, 22],
+      [PINK, 0.52, 14, 50, 21],
+      [INDIGO, 0.6, 48, 46, 20],
+      [BLUE, 0.74, 86, 54, 23],
+      [TEAL, 0.6, 20, 84, 22],
+      [VIOLET, 0.72, 54, 86, 24],
+      [PINK, 0.52, 86, 88, 20],
+    ],
+  },
+  // Overlay: smaller, brighter accents that cross behind the panels
+  {
+    size: 170,
+    opaque: false,
+    dx: 22,
+    dy: 20,
+    tx: 11,
+    ty: 14,
+    turn: 35,
+    grow: 1.15,
+    glows: [
+      [AQUA, 0.5, 30, 28, 9],
+      [ROSE, 0.46, 60, 22, 8.5],
+      [AMBER, 0.3, 78, 44, 7.5],
+      [AQUA, 0.5, 52, 52, 8.5],
+      [ROSE, 0.46, 24, 58, 8.5],
+      [AMBER, 0.3, 42, 80, 7.5],
+      [AQUA, 0.5, 72, 76, 9],
+      [INDIGO, 0.55, 14, 36, 9],
+      [ROSE, 0.46, 84, 22, 8],
+      [AMBER, 0.3, 16, 82, 7.5],
+      [INDIGO, 0.55, 88, 66, 9],
+      [AQUA, 0.5, 44, 12, 8],
+    ],
+  },
 ];
 
+// The fields are soft gradients, so a small texture stretched by the GPU looks
+// the same as a full-resolution one and costs a fraction of the memory.
+const TEXTURE_PX = 512;
+
+function paint(canvas: HTMLCanvasElement, field: Field) {
+  const ctx = canvas.getContext("2d", { alpha: !field.opaque });
+  if (!ctx) return;
+  const px = canvas.width;
+  ctx.clearRect(0, 0, px, px);
+  if (field.opaque) {
+    // Same colours as the .wallpaper background in globals.css
+    const base = ctx.createLinearGradient(0, 0, px * 0.6, px);
+    base.addColorStop(0, "#0b1a52");
+    base.addColorStop(0.42, "#0a0f38");
+    base.addColorStop(1, "#170b3a");
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, px, px);
+  }
+  for (const [color, alpha, x, y, radius] of field.glows) {
+    const cx = (x / 100) * px;
+    const cy = (y / 100) * px;
+    const r = (radius / 100) * px;
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    glow.addColorStop(0, `rgba(${color}, ${alpha})`);
+    glow.addColorStop(1, `rgba(${color}, 0)`);
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+}
+
 export default function Wallpaper() {
+  const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
+
+  useEffect(() => {
+    const cleanups = FIELDS.map((field, i) => {
+      const canvas = canvases.current[i];
+      if (!canvas) return () => {};
+      const draw = () => paint(canvas, field);
+      draw();
+      // A GPU-backed canvas can be wiped (driver reset); paint it again
+      canvas.addEventListener("contextrestored", draw);
+      return () => canvas.removeEventListener("contextrestored", draw);
+    });
+    return () => cleanups.forEach((cleanup) => cleanup());
+  }, []);
+
   return (
     <div className="wallpaper" aria-hidden="true">
-      {ORBS.map((orb, i) => (
+      {FIELDS.map((field, i) => (
         <div
           key={i}
-          className="wallpaper-orbit"
+          className="wallpaper-drift"
           style={
             {
-              left: `calc(${orb.x}vw - ${orb.size / 2}vmax)`,
-              top: `calc(${orb.y}vh - ${orb.size / 2}vmax)`,
-              "--dx": `${orb.dx}vw`,
-              "--dy": `${orb.dy}vh`,
-              "--tx": `${orb.tx}s`,
-              "--ty": `${orb.ty}s`,
-              // Negative delays start every orb mid-flight, out of step
-              "--phase-x": `${-(orb.tx * ((i * 0.37) % 1)).toFixed(2)}s`,
-              "--phase-y": `${-(orb.ty * ((i * 0.61) % 1)).toFixed(2)}s`,
-              "--grow": orb.grow,
+              "--dx": `${field.dx}vmax`,
+              "--tx": `${field.tx}s`,
+              // Negative delays start each field mid-flight, out of step
+              "--phase-x": `${-(field.tx * (0.4 + i * 0.23)).toFixed(2)}s`,
             } as CSSProperties
           }
         >
-          <div
-            className="wallpaper-orb"
-            style={{
-              width: `${orb.size}vmax`,
-              height: `${orb.size}vmax`,
-              background: `radial-gradient(closest-side, rgba(${orb.color}, ${orb.alpha}), rgba(${orb.color}, 0))`,
+          <canvas
+            ref={(el) => {
+              canvases.current[i] = el;
             }}
+            className="wallpaper-field"
+            width={TEXTURE_PX}
+            height={TEXTURE_PX}
+            style={
+              {
+                width: `${field.size}vmax`,
+                height: `${field.size}vmax`,
+                left: `${-field.size / 2}vmax`,
+                top: `${-field.size / 2}vmax`,
+                "--dy": `${field.dy}vmax`,
+                "--ty": `${field.ty}s`,
+                "--phase-y": `${-(field.ty * (0.7 + i * 0.31)).toFixed(2)}s`,
+                "--turn": `${field.turn}deg`,
+                "--grow": field.grow,
+              } as CSSProperties
+            }
           />
         </div>
       ))}
-      <div className="wallpaper-vignette" />
     </div>
   );
 }

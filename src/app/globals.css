@@ -50,9 +50,9 @@
 
   /* ── Motion ── */
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
-  /* Wallpaper speed: a multiplier on every orb's clock, so smaller is faster.
-     1 averages about 39 px/s at 1080p; 0.44 averages about 90 px/s. */
-  --drift-pace: 0.44;
+  /* Wallpaper speed: a multiplier on the wallpaper's clocks, so smaller is
+     faster. 1 drifts at about 90 px/s at 1080p; 2 is half that. */
+  --drift-pace: 1;
 
   --font-display: var(--font-inter), -apple-system, BlinkMacSystemFont,
     "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
@@ -106,25 +106,30 @@ body {
   background: linear-gradient(155deg, #0b1a52 0%, #0a0f38 42%, #170b3a 100%);
 }
 
-/* Two nested transforms on two different clocks: the outer element sways
-   horizontally, the inner one vertically (and breathes in size). Together the
-   orb traces a slow looping curve. Transform-only, so it stays on the
-   compositor. Scale every clock at once with --drift-pace (2 = half speed). */
-.wallpaper-orbit {
+/* Two drifting colour fields (see Wallpaper.tsx). Each sways horizontally on
+   one clock (the wrapper) and vertically on another (the canvas), so it
+   traces a slow looping curve; the overlay also turns. Transform-only, so the
+   motion never leaves the compositor. Scale every clock at once with
+   --drift-pace. */
+.wallpaper-drift {
   position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
   will-change: transform;
-  animation: sway-x calc(var(--tx) * var(--drift-pace)) ease-in-out
+  animation: drift-x calc(var(--tx) * var(--drift-pace)) ease-in-out
     calc(var(--phase-x) * var(--drift-pace)) infinite alternate;
 }
 
-.wallpaper-orb {
-  border-radius: 50%;
+.wallpaper-field {
+  position: absolute;
   will-change: transform;
-  animation: sway-y calc(var(--ty) * var(--drift-pace)) ease-in-out
+  animation: drift-y calc(var(--ty) * var(--drift-pace)) ease-in-out
     calc(var(--phase-y) * var(--drift-pace)) infinite alternate;
 }
 
-@keyframes sway-x {
+@keyframes drift-x {
   from {
     transform: translate3d(calc(-1 * var(--dx)), 0, 0);
   }
@@ -133,19 +138,13 @@ body {
   }
 }
 
-@keyframes sway-y {
+@keyframes drift-y {
   from {
-    transform: translate3d(0, calc(-1 * var(--dy)), 0) scale(1);
+    transform: translate3d(0, calc(-1 * var(--dy)), 0) rotate(calc(-1 * var(--turn))) scale(1);
   }
   to {
-    transform: translate3d(0, var(--dy), 0) scale(var(--grow));
+    transform: translate3d(0, var(--dy), 0) rotate(var(--turn)) scale(var(--grow));
   }
-}
-
-.wallpaper-vignette {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 45%, rgba(4, 6, 24, 0) 45%, rgba(4, 6, 24, 0.5) 100%);
 }
 
 /* ═══ Layer 2 — Material (frosted content panels) ═════════════════════════ */
@@ -230,6 +229,23 @@ html[data-effects="lite"] .liquid-glass {
     rgba(44, 54, 124, 0.38);
 }
 
+/* Lite also drops the two things that make a slow GPU stutter while the
+   wallpaper moves. A halo that scales has no fixed bounds, so everything
+   painted after it is split into extra full-size layers; and easing a gauge
+   repaints its panel on every frame of the ease. */
+html[data-effects="lite"] .conn-dot.connected::after,
+html[data-effects="lite"] .pulse-dot::after,
+html[data-effects="lite"] .guest-status-dot.running::after {
+  animation: none;
+  opacity: 0;
+}
+
+html[data-effects="lite"] .ring-progress,
+html[data-effects="lite"] .ring-gloss,
+html[data-effects="lite"] .ring-bead-arm {
+  transition: none;
+}
+
 /* ═══ Shell ═══════════════════════════════════════════════════════════════ */
 .wallboard {
   display: flex;
@@ -239,6 +255,9 @@ html[data-effects="lite"] .liquid-glass {
   gap: var(--gap);
   position: relative;
   z-index: 1;
+  /* Vignette. It lives here, not in the wallpaper, so it is painted into the
+     content layer instead of being one more full-screen layer to blend. */
+  background: radial-gradient(ellipse at 50% 45%, rgba(4, 6, 24, 0) 45%, rgba(4, 6, 24, 0.5) 100%);
 }
 
 /* ═══ Top bar ═════════════════════════════════════════════════════════════ */
@@ -422,7 +441,9 @@ html[data-effects="lite"] .liquid-glass {
   gap: 1.1rem;
 }
 
+/* Ticks every second: on its own layer, a tick repaints only these digits */
 .clock {
+  will-change: transform;
   font-variant-numeric: tabular-nums;
   font-size: 3rem;
   font-weight: 600;
@@ -613,6 +634,8 @@ html[data-effects="lite"] .liquid-glass {
 
 /* ═══ Ring gauge ══════════════════════════════════════════════════════════ */
 .ring {
+  /* Own layer: a new reading repaints the gauge, not the panel around it */
+  will-change: transform;
   position: relative;
   flex-shrink: 0;
   width: var(--ring-size);
@@ -785,6 +808,8 @@ html[data-effects="lite"] .liquid-glass {
 
 .guest-track {
   --visible: 3;
+  /* Always its own layer, so a slide doesn't start by repainting the cards */
+  will-change: transform;
   position: absolute;
   inset: 1rem calc(var(--gap) - 0.3rem) 2.5rem;
   display: grid;
@@ -818,7 +843,7 @@ html[data-effects="lite"] .liquid-glass {
   gap: 1.1rem;
   min-width: 0;
   min-height: 0;
-  animation: card-in 0.7s var(--ease-spring) both;
+  animation: card-in 0.7s var(--ease-spring) backwards;
 }
 
 .guest-card:nth-child(2) {
@@ -1007,8 +1032,8 @@ html[data-effects="lite"] .liquid-glass {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wallpaper-orbit,
-  .wallpaper-orb,
+  .wallpaper-drift,
+  .wallpaper-field,
   .conn-dot::after,
   .pulse-dot::after,
   .guest-status-dot::after {

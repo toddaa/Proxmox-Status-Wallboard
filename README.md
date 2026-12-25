@@ -10,7 +10,7 @@ A glass-themed monitoring wallboard for Proxmox VE, built with Next.js / TypeScr
 
 The look follows Apple's material guidance, with three depth layers:
 
-1. **Wallpaper** — soft orbs of colour that drift continuously behind everything, visible through the glass. Change the speed with `--drift-pace` in `globals.css`.
+1. **Wallpaper** — two soft colour fields that drift continuously behind everything, visible through the glass. Change the speed with `--drift-pace` in `globals.css`.
 2. **Material** — frosted content panels (the host panel and guest cards).
 3. **Liquid Glass** — the floating top bar only. Glass is kept to this functional layer and never stacked on a material.
 
@@ -18,7 +18,9 @@ Colour is reserved for data and status: each metric has one accent, and a gauge 
 
 ### Effects and Raspberry Pi performance
 
-Live backdrop blur is the one GPU-heavy effect. By default the page measures its own frame rate a few seconds after load and, if the display can't hold about 24 fps, switches to a lite look (same design and moving wallpaper, no live blur). Force either mode with `NEXT_PUBLIC_EFFECTS=full` or `NEXT_PUBLIC_EFFECTS=lite` in `.env.local` (rebuild after changing it).
+Live backdrop blur is the one GPU-heavy effect. By default the page measures its own frame rate a few seconds after load and, if the display can't hold about 24 fps, switches to a lite look: the same design and moving wallpaper, without live blur, the pulsing halo on status dots, or the easing on gauges. Force either mode with `NEXT_PUBLIC_EFFECTS=full` or `NEXT_PUBLIC_EFFECTS=lite` in `.env.local` (rebuild after changing it).
+
+A moving wallpaper makes the GPU redraw the whole screen on every frame, so the cost is how many screen-sized layers it has to blend. The page is built to keep that low: the wallpaper is two layers painted once from small textures, the content is a single layer, and anything that changes often (clock, gauges, carousel) sits on its own small layer so an update repaints only that. Measured on a Raspberry Pi 4 driving 1200×1920, the lite look averages about 50 fps with most frames at 60.
 
 ## Architecture
 
