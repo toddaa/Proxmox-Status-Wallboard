@@ -4,6 +4,9 @@ import {
   formatTraffic,
   formatRate,
   formatUptime,
+  formatCpuModel,
+  formatPveVersion,
+  formatKernel,
   clamp,
 } from "./format";
 
@@ -71,5 +74,51 @@ describe("clamp", () => {
     expect(clamp(-5, 0, 10)).toBe(0);
     expect(clamp(15, 0, 10)).toBe(10);
     expect(clamp(5, 0, 10)).toBe(5);
+  });
+});
+
+describe("formatCpuModel", () => {
+  it("strips trademark marks, the CPU token, and the clock speed", () => {
+    expect(formatCpuModel("Intel(R) Xeon(R) CPU E5-2697 v3 @ 2.60GHz")).toBe(
+      "Intel Xeon E5-2697 v3"
+    );
+    expect(formatCpuModel("Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz")).toBe(
+      "Intel Core i7-8700"
+    );
+  });
+
+  it("drops the core-count suffix AMD adds", () => {
+    expect(formatCpuModel("AMD Ryzen 7 5700G 8-Core Processor")).toBe(
+      "AMD Ryzen 7 5700G"
+    );
+  });
+
+  it("handles an empty model", () => {
+    expect(formatCpuModel("")).toBe("");
+  });
+});
+
+describe("formatPveVersion", () => {
+  it("pulls the release out of the pve-manager string", () => {
+    expect(formatPveVersion("pve-manager/9.2.3/d0fde103346cf89a")).toBe(
+      "Proxmox VE 9.2.3"
+    );
+  });
+
+  it("falls back to the product name", () => {
+    expect(formatPveVersion("")).toBe("Proxmox VE");
+  });
+});
+
+describe("formatKernel", () => {
+  it("returns the kernel release", () => {
+    expect(formatKernel("Linux 7.0.6-2-pve #1 SMP PREEMPT_DYNAMIC")).toBe(
+      "7.0.6-2-pve"
+    );
+  });
+
+  it("returns an empty string when the kernel is unknown", () => {
+    expect(formatKernel("—")).toBe("");
+    expect(formatKernel("")).toBe("");
   });
 });

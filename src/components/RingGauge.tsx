@@ -1,93 +1,107 @@
 "use client";
 
+import { useId } from "react";
+import type { CSSProperties, ReactNode } from "react";
+
 interface RingGaugeProps {
   percent: number;
   color: string;
   value: string;
   unit: string;
+  /** Diameter in design pixels (at 1920×1080). Scales with the root font size. */
   size?: number;
-  glowColor?: string;
+  /** Replaces the value/unit text in the middle of the ring (e.g. a glyph). */
+  center?: ReactNode;
 }
+
+// Geometry lives in a fixed 120-unit viewBox; the ring is sized from CSS.
+const VIEW = 120;
+const STROKE = 13;
+const RADIUS = (VIEW - STROKE) / 2 - 2;
+const CIRC = 2 * Math.PI * RADIUS;
+const MID = VIEW / 2;
 
 export default function RingGauge({
   percent,
   color,
   value,
   unit,
-  size = 100,
-  glowColor,
+  size = 152,
+  center,
 }: RingGaugeProps) {
   const clamped = Math.max(0, Math.min(100, percent || 0));
-  const r = (size - 12) / 2;
-  const circ = 2 * Math.PI * r;
-  const offset = circ * (1 - clamped / 100);
-  const glow = glowColor || color;
+  const offset = CIRC * (1 - clamped / 100);
+  const gradientId = `ring-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const arc = {
+    cx: MID,
+    cy: MID,
+    r: RADIUS,
+    fill: "none",
+    strokeLinecap: "round" as const,
+    strokeDasharray: CIRC,
+    strokeDashoffset: offset,
+    // Start the arc at 12 o'clock
+    transform: `rotate(-90 ${MID} ${MID})`,
+  };
 
   return (
     <div
-      className="ring-container"
-      style={{ width: size, height: size, position: "relative" }}
+      className="ring"
+      style={
+        {
+          "--ring-size": `${size / 16}rem`,
+          "--ring-color": color,
+          "--ring-angle": `${(clamped / 100) * 360}deg`,
+        } as CSSProperties
+      }
     >
       <svg
-        viewBox={`0 0 ${size} ${size}`}
-        style={{ width: "100%", height: "100%", transform: "rotate(-90deg)" }}
+        className="ring-svg"
+        viewBox={`0 0 ${VIEW} ${VIEW}`}
+        aria-hidden="true"
       >
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" className="ring-stop-light" />
+            <stop offset="100%" className="ring-stop-base" />
+          </linearGradient>
+        </defs>
+        {/* Recessed groove the arc sits in */}
         <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
+          className="ring-track"
+          cx={MID}
+          cy={MID}
+          r={RADIUS}
           fill="none"
-          stroke="var(--ring-track)"
-          strokeWidth={6}
+          strokeWidth={STROKE}
         />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth={6}
-          strokeLinecap="round"
-          strokeDasharray={circ}
-          strokeDashoffset={offset}
-          style={{
-            transition: "stroke-dashoffset 1.5s cubic-bezier(0.4, 0, 0.2, 1)",
-            filter: `drop-shadow(0 0 6px ${glow}66)`,
-          }}
-        />
+        <g className="ring-glow">
+          {/* Progress arc */}
+          <circle
+            className="ring-progress"
+            {...arc}
+            stroke={`url(#${gradientId})`}
+            strokeWidth={STROKE}
+          />
+          {/* Specular streak that makes the arc read as a glass tube */}
+          <circle className="ring-gloss" {...arc} strokeWidth={STROKE * 0.26} />
+          <g className="ring-bead-arm">
+            <circle
+              className="ring-bead"
+              cx={MID}
+              cy={MID - RADIUS - STROKE * 0.12}
+              r={STROKE * 0.2}
+            />
+          </g>
+        </g>
       </svg>
-      <div
-        style={{
-          position: "absolute",
-          top: "50%",
-          left: "50%",
-          transform: "translate(-50%, -50%)",
-          textAlign: "center",
-        }}
-      >
-        <span
-          className="font-mono"
-          style={{
-            fontSize: 20,
-            fontWeight: 600,
-            lineHeight: 1,
-            color,
-            textShadow: `0 0 8px ${glow}44`,
-          }}
-        >
-          {value}
-        </span>
-        <span
-          className="font-mono"
-          style={{
-            fontSize: 9,
-            color: "var(--text-dim)",
-            marginTop: 2,
-            display: "block",
-          }}
-        >
-          {unit}
-        </span>
+      <div className="ring-center">
+        {center ?? (
+          <>
+            <span className="ring-value">{value}</span>
+            {unit && <span className="ring-unit">{unit}</span>}
+          </>
+        )}
       </div>
     </div>
   );

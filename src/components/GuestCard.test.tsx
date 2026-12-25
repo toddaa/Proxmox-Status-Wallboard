@@ -47,10 +47,10 @@ describe("GuestCard", () => {
         guest={makeGuest({ status: "stopped", cpu: 100, netInRate: 0, netOutRate: 0 })}
       />
     );
-    // CPU, MEM, and DISK mini-bars all show 0%
+    // CPU, memory, and disk rings all show 0%
     const zeros = screen.getAllByText("0%");
     expect(zeros.length).toBeGreaterThanOrEqual(3);
-    expect(screen.getByText("STOPPED")).toBeInTheDocument();
+    expect(screen.getByText("Stopped")).toBeInTheDocument();
   });
 
   it("shows current network rates (not cumulative bytes)", () => {

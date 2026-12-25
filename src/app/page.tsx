@@ -2,7 +2,8 @@
 
 import { usePveData } from "@/lib/usePveData";
 import { formatUptime } from "@/lib/format";
-import MatrixRain from "@/components/MatrixRain";
+import Wallpaper from "@/components/Wallpaper";
+import EffectsGovernor from "@/components/EffectsGovernor";
 import HostPanel from "@/components/HostPanel";
 import GuestGrid from "@/components/GuestGrid";
 import Clock from "@/components/Clock";
@@ -27,59 +28,78 @@ export default function WallboardPage() {
 
   const connLabel =
     status === "connected"
-      ? "CONNECTED"
+      ? "Connected"
       : status === "error"
-        ? `ERROR${consecutiveErrors > 1 ? " ×" + consecutiveErrors : ""}`
-        : "CONNECTING";
+        ? `Error${consecutiveErrors > 1 ? " ×" + consecutiveErrors : ""}`
+        : "Connecting";
 
   return (
     <>
-      <MatrixRain />
+      <EffectsGovernor />
+      <Wallpaper />
       <div className="wallboard">
-        {/* Header */}
-        <div className="header">
+        {/* Top bar — the one Liquid Glass surface, floating above the content */}
+        <header className="header liquid-glass">
           <div className="header-left">
-            <div className="pve-logo">PVE</div>
-            <div>
+            <div className="pve-logo">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2.6 20.2 7v10L12 21.4 3.8 17V7L12 2.6Z" />
+                <path d="M3.8 7 12 11.6 20.2 7M12 11.6v9.8" />
+              </svg>
+            </div>
+            <div className="header-titles">
               <div className="header-title">{TITLE}</div>
-              <div className="header-subtitle font-mono">
-                {data ? `proxmox ve · ${data.host.name}` : "connecting…"}
+              <div className="header-subtitle">
+                {data
+                  ? `Proxmox VE · ${data.host.name}`
+                  : status === "error"
+                    ? "Not connected"
+                    : "Connecting…"}
               </div>
             </div>
           </div>
 
           <div className="header-right">
-            <div className="conn-badge">
+            <div className={`conn-badge ${connDotClass}`}>
               <span className={`conn-dot ${connDotClass}`} />
               <span>{connLabel}</span>
             </div>
 
             {lastUpdated && (
-              <div className="last-updated-badge font-mono">
-                UPDATED{" "}
-                {lastUpdated.toLocaleTimeString("en-US", {
-                  hour12: false,
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  second: "2-digit",
-                })}
+              <div className="header-stat last-updated-badge">
+                <span className="header-stat-label">Updated</span>
+                <span className="header-stat-value">
+                  {lastUpdated.toLocaleTimeString("en-US", {
+                    hour12: false,
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                  })}
+                </span>
               </div>
             )}
 
-            <div className="uptime-badge">
-              UPTIME {data ? formatUptime(data.host.uptime) : "—"}
+            <div className="header-stat uptime-badge">
+              <span className="header-stat-label">Uptime</span>
+              <span className="header-stat-value">
+                {data ? formatUptime(data.host.uptime) : "—"}
+              </span>
             </div>
+
+            <div className="header-divider" />
 
             <Clock />
           </div>
-        </div>
+        </header>
 
         {/* Error banner */}
         {status === "error" && !data && (
-          <div className="error-banner">
-            CONNECTION FAILED: {error}
-            <br />
-            Check PVE_HOST, PVE_NODE, and auth env vars in .env.local
+          <div className="error-banner material">
+            <div className="error-title">Can’t reach Proxmox</div>
+            <div className="error-detail">{error}</div>
+            <div className="error-hint">
+              Check PVE_HOST, PVE_NODE, and auth env vars in .env.local
+            </div>
           </div>
         )}
 

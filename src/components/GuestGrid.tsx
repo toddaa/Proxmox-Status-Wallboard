@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import type { CSSProperties } from "react";
 import type { GuestData } from "@/types/proxmox";
 import GuestCard from "./GuestCard";
 
@@ -9,6 +10,9 @@ interface GuestGridProps {
   visibleCount?: number;
   rotateInterval?: number; // seconds
 }
+
+// Must match the .guest-track.is-sliding transition duration in globals.css
+const SLIDE_MS = 500;
 
 export default function GuestGrid({
   guests,
@@ -37,7 +41,7 @@ export default function GuestGrid({
     setTimeout(() => {
       setOffset((prev) => (prev + 1) % guests.length);
       setIsSliding(false);
-    }, 500);
+    }, SLIDE_MS);
   }, [canRotate, guests.length]);
 
   useEffect(() => {
@@ -53,38 +57,48 @@ export default function GuestGrid({
     displayGuests.push(guests[(offset + i) % guests.length]);
   }
 
+  // Which guests are on screen right now, for the page indicator
+  const visible = new Set<number>();
+  for (let i = 0; i < visibleCount && i < guests.length; i++) {
+    visible.add((offset + i) % guests.length);
+  }
+
   return (
-    <div className="guest-section">
+    <section className="guest-section">
       <div className="guest-header">
         <div className="guest-title">Virtual Machines & Containers</div>
         {canRotate && (
-          <div className="guest-count font-mono">
-            {guests.length} guests
+          <div className="guest-pager">
+            <div className="page-dots" aria-hidden="true">
+              {guests.map((g, i) => (
+                <span
+                  key={g.vmid}
+                  className={`page-dot${visible.has(i) ? " is-active" : ""}`}
+                />
+              ))}
+            </div>
+            <div className="guest-count">{guests.length} guests</div>
           </div>
         )}
       </div>
 
       <div className="guest-grid-wrapper">
         <div
-          className="guest-track"
-          style={{
-            transform: isSliding
-              ? `translateX(calc(-1 * (100% / ${visibleCount} + 14px / ${visibleCount})))`
-              : "translateX(0)",
-            transition: isSliding
-              ? "transform 0.5s ease-in-out"
-              : "none",
-          }}
+          className={`guest-track${isSliding ? " is-sliding" : ""}`}
+          style={{ "--visible": visibleCount } as CSSProperties}
         >
           {displayGuests.length === 0 ? (
-            <div className="no-guests font-mono">No guests found</div>
+            <div className="no-guests">No guests found</div>
           ) : (
             displayGuests.map((g, i) => (
-              <GuestCard key={`${g.vmid}-${(offset + i) % guests.length}`} guest={g} />
+              <GuestCard
+                key={`${g.vmid}-${(offset + i) % guests.length}`}
+                guest={g}
+              />
             ))
           )}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

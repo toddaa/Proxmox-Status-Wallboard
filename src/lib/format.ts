@@ -33,3 +33,27 @@ export function formatUptime(seconds: number): string {
 export function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
+
+// "Intel(R) Xeon(R) CPU E5-2697 v3 @ 2.60GHz" -> "Intel Xeon E5-2697 v3"
+export function formatCpuModel(model: string): string {
+  return (model || "")
+    .replace(/\((R|TM)\)/gi, "")
+    .replace(/\s*@.*$/, "")
+    .replace(/\bCPU\b/g, "")
+    .replace(/\b\d+-Core Processor\b/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// "pve-manager/9.2.3/d0fde103346cf89a" -> "Proxmox VE 9.2.3"
+export function formatPveVersion(pveversion: string): string {
+  const version = (pveversion || "").split("/")[1];
+  return version ? `Proxmox VE ${version}` : "Proxmox VE";
+}
+
+// "Linux 7.0.6-2-pve #1 SMP ..." -> "7.0.6-2-pve"
+export function formatKernel(kversion: string): string {
+  const parts = (kversion || "").trim().split(/\s+/);
+  const release = parts[0] === "Linux" ? parts[1] : parts[0];
+  return release && release !== "—" ? release : "";
+}
