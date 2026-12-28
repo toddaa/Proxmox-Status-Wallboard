@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import type { GuestData } from "@/types/proxmox";
 import { formatBytes, formatRate, formatUptime } from "@/lib/format";
+import { guestUsage } from "@/lib/alerts";
 import { healthColor, healthLevel } from "@/lib/health";
 import type { HealthLevel } from "@/lib/health";
 import RingGauge from "./RingGauge";
@@ -41,10 +42,7 @@ function Cell({ label, percent, accent, children }: CellProps) {
 
 export default function GuestCard({ guest: g }: GuestCardProps) {
   const isUp = g.status === "running";
-  const cpuPct = isUp ? g.cpu : 0;
-  const memPct = isUp ? (g.mem.used / g.mem.total) * 100 : 0;
-  const diskPct =
-    isUp && g.disk.total > 0 ? (g.disk.used / g.disk.total) * 100 : 0;
+  const { cpu: cpuPct, mem: memPct, disk: diskPct } = guestUsage(g);
   const typeLabel = g.type === "qemu" ? "VM" : "LXC";
   const statusLabel =
     g.status.charAt(0).toUpperCase() + g.status.slice(1).toLowerCase();

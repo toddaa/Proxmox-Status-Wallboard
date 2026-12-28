@@ -16,6 +16,8 @@ The look follows Apple's material guidance, with three depth layers:
 
 Colour is reserved for data and status: each metric has one accent, and a gauge turns orange above 80% and red above 95%, with a "High" / "Critical" label so state is never carried by colour alone. Text is sized for across-the-room reading and the whole layout scales with the screen, so it fills a 1080p or 4K display in either orientation.
 
+When a running VM or container has a reading in the red (CPU, memory or disk above 95%), a full-width alert strip appears under the guest section naming the guest and the reading. The carousel only shows three guests at a time, so this keeps the problem in view whichever guests are on screen. The strip leaves again as soon as nothing is above 95%.
+
 ### Effects and Raspberry Pi performance
 
 Live backdrop blur is the one GPU-heavy effect. By default the page measures its own frame rate a few seconds after load and, if the display can't hold about 24 fps, switches to a lite look: the same design and moving wallpaper, without live blur, the pulsing halo on status dots, or the easing on gauges. Force either mode with `NEXT_PUBLIC_EFFECTS=full` or `NEXT_PUBLIC_EFFECTS=lite` in `.env.local` (rebuild after changing it).
@@ -202,10 +204,12 @@ src/
 │   ├── HostPanel.tsx           # Host metrics with ring gauges
 │   ├── GuestGrid.tsx           # Rotating VM/container grid
 │   ├── GuestCard.tsx           # Individual guest card
+│   ├── AlertStrip.tsx          # Strip shown while a guest is in the red
 │   ├── RingGauge.tsx           # SVG ring gauge component
 │   └── Clock.tsx               # Live clock
 ├── lib/
 │   ├── format.ts               # Formatting utilities
+│   ├── alerts.ts               # Guest usage and which guests are critical
 │   ├── health.ts               # Warning / critical thresholds
 │   └── usePveData.ts           # Polling hook
 └── types/

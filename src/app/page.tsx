@@ -6,6 +6,7 @@ import Wallpaper from "@/components/Wallpaper";
 import EffectsGovernor from "@/components/EffectsGovernor";
 import HostPanel from "@/components/HostPanel";
 import GuestGrid from "@/components/GuestGrid";
+import AlertStrip from "@/components/AlertStrip";
 import Clock from "@/components/Clock";
 
 const POLL_INTERVAL = parseInt(process.env.NEXT_PUBLIC_POLL_INTERVAL || "10");
@@ -110,6 +111,10 @@ export default function WallboardPage() {
             rotateInterval={ROTATE_INTERVAL}
           />
         )}
+
+        {/* Alert strip: only on screen while a guest is in the red. Kept last
+            so nothing is painted over it. */}
+        {data && <AlertStrip guests={data.guests} />}
       </div>
     </>
   );
