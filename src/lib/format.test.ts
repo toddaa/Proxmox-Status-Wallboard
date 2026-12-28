@@ -7,6 +7,7 @@ import {
   formatCpuModel,
   formatPveVersion,
   formatKernel,
+  formatClock,
   clamp,
 } from "./format";
 
@@ -120,5 +121,21 @@ describe("formatKernel", () => {
   it("returns an empty string when the kernel is unknown", () => {
     expect(formatKernel("—")).toBe("");
     expect(formatKernel("")).toBe("");
+  });
+});
+
+describe("formatClock", () => {
+  const at = (h: number, m: number, sec: number) =>
+    formatClock(new Date(2026, 3, 5, h, m, sec));
+
+  it("uses 12-hour time with AM and PM", () => {
+    expect(at(9, 5, 7)).toEqual({ time: "9:05:07", period: "AM" });
+    expect(at(13, 5, 9)).toEqual({ time: "1:05:09", period: "PM" });
+    expect(at(23, 59, 59)).toEqual({ time: "11:59:59", period: "PM" });
+  });
+
+  it("shows 12 at midnight and noon", () => {
+    expect(at(0, 0, 0)).toEqual({ time: "12:00:00", period: "AM" });
+    expect(at(12, 0, 0)).toEqual({ time: "12:00:00", period: "PM" });
   });
 });

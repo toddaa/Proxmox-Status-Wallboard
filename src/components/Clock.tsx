@@ -1,22 +1,19 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { formatClock } from "@/lib/format";
 
 export default function Clock() {
   const [time, setTime] = useState("--:--:--");
+  const [period, setPeriod] = useState("");
   const [date, setDate] = useState("");
 
   useEffect(() => {
     function tick() {
       const now = new Date();
-      setTime(
-        now.toLocaleTimeString("en-US", {
-          hour12: false,
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-        })
-      );
+      const clock = formatClock(now);
+      setTime(clock.time);
+      setPeriod(clock.period);
       setDate(
         now.toLocaleDateString("en-US", {
           weekday: "short",
@@ -32,7 +29,10 @@ export default function Clock() {
 
   return (
     <div className="clock-block">
-      <div className="clock">{time}</div>
+      <div className="clock">
+        {time}
+        {period && <span className="clock-period">{period}</span>}
+      </div>
       {date && <div className="clock-date">{date}</div>}
     </div>
   );

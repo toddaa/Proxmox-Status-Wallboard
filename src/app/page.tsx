@@ -1,7 +1,7 @@
 "use client";
 
 import { usePveData } from "@/lib/usePveData";
-import { formatUptime } from "@/lib/format";
+import { formatClock, formatUptime } from "@/lib/format";
 import Wallpaper from "@/components/Wallpaper";
 import EffectsGovernor from "@/components/EffectsGovernor";
 import HostPanel from "@/components/HostPanel";
@@ -18,6 +18,7 @@ export default function WallboardPage() {
   const { data, error, status, lastUpdated, consecutiveErrors } = usePveData({
     pollInterval: POLL_INTERVAL,
   });
+  const updatedClock = lastUpdated ? formatClock(lastUpdated) : null;
 
   const connDotClass =
     status === "connected"
@@ -69,12 +70,7 @@ export default function WallboardPage() {
               <div className="header-stat last-updated-badge">
                 <span className="header-stat-label">Updated</span>
                 <span className="header-stat-value">
-                  {lastUpdated.toLocaleTimeString("en-US", {
-                    hour12: false,
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    second: "2-digit",
-                  })}
+                  {updatedClock?.time} {updatedClock?.period}
                 </span>
               </div>
             )}

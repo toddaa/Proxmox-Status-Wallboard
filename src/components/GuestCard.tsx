@@ -53,10 +53,10 @@ export default function GuestCard({ guest: g }: GuestCardProps) {
     <article className={`guest-card material ${isUp ? "is-up" : "is-down"}`}>
       <header className="guest-card-header">
         <div className="guest-card-info">
-          <span className={`guest-type-badge ${g.type}`}>{typeLabel}</span>
-          <div className="guest-card-titles">
-            <div className="guest-card-name">{g.name}</div>
-            <div className="guest-vmid">VMID {g.vmid}</div>
+          <div className="guest-card-name">{g.name}</div>
+          <div className="guest-card-meta">
+            <span className={`guest-type-badge ${g.type}`}>{typeLabel}</span>
+            <span className="guest-vmid">VMID {g.vmid}</span>
           </div>
         </div>
         <div className={`guest-status-dot ${g.status}`} />

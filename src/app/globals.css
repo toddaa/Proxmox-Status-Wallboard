@@ -451,6 +451,14 @@ html[data-effects="lite"] .ring-bead-arm {
   line-height: 1;
 }
 
+.clock-period {
+  margin-left: 0.3em;
+  font-size: 0.45em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--label-secondary);
+}
+
 .clock-date {
   font-size: 1.4rem;
   color: var(--label-secondary);
@@ -872,23 +880,31 @@ html[data-effects="lite"] .ring-bead-arm {
   flex-shrink: 0;
 }
 
+/* The name leads; type and VMID share one small line beneath it */
 .guest-card-info {
   display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.guest-card-meta {
+  display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.5rem;
   min-width: 0;
 }
 
 .guest-type-badge {
   flex-shrink: 0;
-  min-width: 4.3rem;
   text-align: center;
-  font-size: 1.2rem;
+  font-size: 0.65rem;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  padding: 0.45rem 0.8rem;
-  border-radius: 0.85rem;
-  box-shadow: inset 0 0.06rem 0 rgba(255, 255, 255, 0.28);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  padding: 0.24rem 0.42rem;
+  border-radius: 0.4rem;
+  box-shadow: inset 0 0.04rem 0 rgba(255, 255, 255, 0.28);
 }
 
 .guest-type-badge.qemu {
@@ -899,10 +915,6 @@ html[data-effects="lite"] .ring-bead-arm {
 .guest-type-badge.lxc {
   background: color-mix(in srgb, var(--mint) 30%, transparent);
   color: #d2fff8;
-}
-
-.guest-card-titles {
-  min-width: 0;
 }
 
 .guest-card-name {
@@ -916,8 +928,9 @@ html[data-effects="lite"] .ring-bead-arm {
 }
 
 .guest-vmid {
-  font-size: 1.35rem;
-  line-height: 1.3;
+  font-size: 0.7rem;
+  line-height: 1;
+  white-space: nowrap;
   color: var(--label-secondary);
 }
 
@@ -1104,12 +1117,6 @@ html[data-effects="lite"] .ring-bead-arm {
   /* Tall, narrow cards: name gets the full width, rings stack with text alongside */
   .guest-card-header {
     align-items: flex-start;
-  }
-
-  .guest-card-info {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.7rem;
   }
 
   .guest-card-name {

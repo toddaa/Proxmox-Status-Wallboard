@@ -57,3 +57,14 @@ export function formatKernel(kversion: string): string {
   const release = parts[0] === "Linux" ? parts[1] : parts[0];
   return release && release !== "—" ? release : "";
 }
+
+// 12-hour wall-clock time, split so the AM/PM can be set smaller than the digits.
+// 13:05:09 -> { time: "1:05:09", period: "PM" }
+export function formatClock(date: Date): { time: string; period: "AM" | "PM" } {
+  const h = date.getHours();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    time: `${h % 12 || 12}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`,
+    period: h >= 12 ? "PM" : "AM",
+  };
+}
